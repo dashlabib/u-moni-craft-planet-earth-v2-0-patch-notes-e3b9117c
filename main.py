@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Planet Earth v2.0 Patch Notes — make.fun bounty entry.
+"""Planet Earth v2.0 Patch Notes — a make.fun bounty entry.
 
-A tiny Python 3 (stdlib-only) program that writes one patch-note line for
-Planet Earth v2.0 to /output/entry.txt, or to a path given with --output.
-It writes exactly the line and nothing else: no trailing newline.
+This tiny stdlib-only program writes a single patch-note line for
+Planet Earth v2.0. By default it goes to /output/entry.txt; pass
+--output to pick another path. The file holds exactly the line and
+nothing else — no trailing newline, no extra whitespace.
 """
 
 import argparse
@@ -16,8 +17,14 @@ ENTRY = "Fixed: Mondays now ship with a progress bar. Known issue: it stays at 9
 DEFAULT_OUTPUT = Path("/output/entry.txt")
 
 
+def entry_bytes(line: str) -> bytes:
+    """Validate the line, then return it as UTF-8 bytes."""
+    validate(line)
+    return line.encode("utf-8")
+
+
 def validate(line: str) -> None:
-    """Enforce the bounty gate: one line, 1-180 chars, valid UTF-8, non-blank."""
+    """Check the bounty gate: one line, 1-180 chars, valid UTF-8, non-blank."""
     if not isinstance(line, str):
         raise ValueError("entry must be a string")
     if "\n" in line or "\r" in line:
@@ -26,24 +33,19 @@ def validate(line: str) -> None:
         raise ValueError(f"entry must be 1-180 characters, got {len(line)}")
     if not line.strip():
         raise ValueError("entry must not be only whitespace")
-    line.encode("utf-8")  # raises UnicodeEncodeError when the text is not UTF-8
-
-
-def entry_bytes(line: str) -> bytes:
-    """Return the validated entry as UTF-8 bytes."""
-    validate(line)
-    return line.encode("utf-8")
+    # Raises UnicodeEncodeError when the text is not valid UTF-8.
+    line.encode("utf-8")
 
 
 def write_entry(line: str, output: Path) -> Path:
-    """Write exactly the entry bytes to output (no trailing newline)."""
+    """Write exactly the entry bytes to output, with no trailing newline."""
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(entry_bytes(line))
     return output
 
 
 def self_test() -> int:
-    """Round-trip the entry through a temp dir and check bytes and length."""
+    """Round-trip the entry through a temp dir; check bytes, length, newline."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "entry.txt"
         write_entry(ENTRY, out)
@@ -57,12 +59,15 @@ def self_test() -> int:
         if data.endswith(b"\n"):
             print("FAIL: output ends with a newline", file=sys.stderr)
             return 1
+        if data.decode("utf-8") != ENTRY:
+            print("FAIL: decoded output differs from entry", file=sys.stderr)
+            return 1
     print("PASS")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """CLI: --output, --self-test, --verify-only."""
+    """Build the CLI parser: --output, --self-test, --verify-only."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
                         help="output path (default: /output/entry.txt)")
@@ -74,6 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    """Parse args, then self-test, verify-only, or write the entry."""
     args = build_parser().parse_args(argv)
     try:
         if args.self_test:
