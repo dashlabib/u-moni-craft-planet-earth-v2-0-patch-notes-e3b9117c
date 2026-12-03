@@ -1,0 +1,1 @@
+Fixed: Mondays now ship with a progress bar. Known issue: it stays at 99% until Friday.
